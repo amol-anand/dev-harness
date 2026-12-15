@@ -23,6 +23,7 @@ import {
 } from '../lib/review.mjs';
 import { conventionFiles } from '../lib/conventions.mjs';
 import { audit, loadDenylist } from '../lib/audit.mjs';
+import { updateHarness } from '../lib/update.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [cmd, ...argv] = process.argv.slice(2);
@@ -54,6 +55,8 @@ Setup
                           Create ~/.dev-harness/config.json and the local overlay (interactive if no flags)
   doctor [--fix]          Check prerequisites, identity, hooks; --fix installs the git credential helper
   profile init [path]     Generate a repo profile into the local overlay (default: cwd)
+  update                  Fast-forward this harness checkout to origin main and re-run install.sh
+                          (session start also runs it hourly in the background; off with update.auto: false)
 
 Ship gate
   status                  Show repo, branch, gate state and identity
@@ -297,6 +300,15 @@ function runAudit() {
   if (findings.length || gl) { console.log(`\n✗ audit found ${findings.length} issue(s)${gl ? ' + gitleaks findings' : ''}`); process.exitCode = 1; } else console.log('✓ audit clean');
 }
 
+function update() {
+  const auto = argv.includes('--auto');
+  const r = updateHarness({ root: ROOT, auto });
+  if (auto) console.log(new Date().toISOString());
+  if (r.output) process.stdout.write(r.output);
+  console.log(`dev-harness ${r.message}`);
+  if (r.status === 'skipped' || r.status === 'failed') process.exitCode = 1;
+}
+
 function plan() {
   const sub = positional()[0] || 'status';
   const i = info();
@@ -343,6 +355,7 @@ async function main() {
       throw new Error('usage: dev-harness branch check|suggest <name>');
     }
     case 'profile': return profileInit();
+    case 'update': return update();
     case 'review': return review();
     case 'diff': return diffFile();
     case 'lesson': return lesson();

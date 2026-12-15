@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// sessionStart hook: injects repo profile, lessons and open handoffs; self-heals the git credential helper.
+// sessionStart hook: injects repo profile, lessons and open handoffs; self-heals the git credential helper;
+// starts the hourly background harness update.
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadConfig, preferredToken } from '../lib/config.mjs';
 import { makeGitInfo } from '../lib/git.mjs';
 import { buildSessionContext } from '../lib/context.mjs';
 import { installCredentialHelper } from '../lib/credential.mjs';
+import { scheduleAutoUpdate } from '../lib/update.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -33,6 +35,7 @@ async function main() {
     ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } }
     : { additionalContext };
   process.stdout.write(JSON.stringify(out));
+  try { scheduleAutoUpdate(cfg, { root }); } catch { /* best effort */ }
 }
 
 main().catch((err) => {

@@ -54,9 +54,25 @@ dev-harness doctor      # verify
 ```
 Then **restart** the Copilot app/CLI and Claude Code so hooks and skills load.
 
-`install.sh` is idempotent. Re-run it after `git pull` or after editing your personal instructions. Options:
+`install.sh` is idempotent. Re-run it after editing your personal instructions (updates re-run it for you, see
+[Updating](#updating)). Options:
 `--dry-run`, `--uninstall`, `--no-claude`, `--no-copilot`, `--no-instructions`, `--no-credential-helper`.
 Anything it replaces is backed up to `~/.dev-harness/backups/`, and `--uninstall` restores it.
+
+### Updating
+The harness keeps itself up to date. At most once an hour, session start runs `dev-harness update` in the
+background. It never delays the session, and its output goes to `~/.dev-harness/update.log`. You can also run
+`dev-harness update` yourself. It:
+- fetches `origin main` for the checkout the harness runs from and fast-forwards it: a detached checkout is moved,
+  a `main` branch is fast-forwarded. It never rewinds or merges, so a checkout with local commits stays where it is;
+- re-runs `install.sh` with the options you last installed with (saved in `~/.dev-harness/install-state.json`), so
+  agents and instructions are re-rendered. Unchanged settings files aren't rewritten;
+- skips (and says why) when the checkout has local changes, is on another branch, isn't a git checkout, or another
+  update is running. Already up to date = nothing happens.
+
+Auto-update starts after you've run `./install.sh` once with a version that has it. It runs the `install.sh` it
+fetches, so it trusts `origin` the same way `git pull` does. Running sessions pick up new instructions and agents
+after a restart. To turn it off, set `"update": { "auto": false }` in your config.
 
 ### What gets installed where
 
@@ -89,6 +105,7 @@ Your settings live in `~/.dev-harness/config.json` (see [`config.example.json`](
 | `planGate.enabled` / `maxUnplannedFiles` / `contractFiles` / `excludeRepos` | Plan gate: how many changed files count as a minor tweak (default 2), which files always need a plan, and repos to skip. |
 | `review.maxRounds` / `cleanRoundsToStop` | Code review stops when the code reviewer has `cleanRoundsToStop` (default 2) rounds in a row with no MEDIUM-or-higher findings, or after `maxRounds` (default 10) code rounds, recheck rounds after later fixes included. LOWs are listed for you, not fixed automatically. Then one conventions review and a final security review; any fix they lead to gets code rounds and a new final security review. Anything still open is listed and you decide whether to run more rounds. Presentation-only CSS in at most 2 files of one repo needs one clean code round and skips the conventions reviewer (see the `dev` skill). The legacy `feature-graph` workflow keeps its stricter paired rounds. |
 | `skills.extra` | Skills from other local repos to install alongside the harness, as a list of skill folder paths, e.g. `["~/code/team-skills/skills/pull-request"]`. See [Extra skills](#extra-skills). |
+| `update.auto` | Hourly background update from session start (default `true`). See [Updating](#updating). |
 | `localDir` | Private overlay for profiles, lessons, handoffs, personal instructions and the audit denylist. |
 
 ### Multiple GitHub accounts
