@@ -52,6 +52,11 @@ The plan gate hook enforces it: edits beyond the minor-tweak limit are blocked u
 - Plan contents: problem, approach, files per repo, **Impact & back-compat** (every changed surface → its consumers →
   why they keep working), test strategy, evidence so far **with the input kinds it did not cover**, risks, open
   questions. Prefer the simplest design that meets the DoD.
+- **New contract in a shared repo** (a new public API, route or config schema in a repo the user doesn't own, e.g.
+  shared services): make the plan's first step a short design note (proposal, naming, alternatives, open questions)
+  for the maintainers to agree on. Approving the plan is not maintainer agreement: after approval, write the note and
+  STOP. Implement only after the user confirms the maintainers agreed or explicitly says to skip the wait. Don't post
+  the note yourself unless the user asks.
 - Ask focused questions only where a decision genuinely changes what you build (one question at a time, with options).
   If the goal or design is still open (several real choices, unclear DoD) and the `workshop` skill is installed, offer
   it to settle the decisions one at a time first; its plan then goes through the approval below like any other.

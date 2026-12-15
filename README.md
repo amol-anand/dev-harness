@@ -23,11 +23,11 @@ intake ─► triage ─► branch ─► plan* ─► STOP: you approve ─► 
 
 | Piece | What it does |
 |-------|--------------|
-| **`dev` skill** | The orchestrator above. Every coding task goes through it. |
+| **`dev` skill** | The orchestrator above. Every coding task goes through it. New contracts in shared repos start with a short design note for maintainers. |
 | **`ship` skill** | Commit, push and PR (stacked/multi-repo aware) with description, reviewer testing plan and a Slack-ready summary. |
 | **`review-pr` skill** | Review someone else's PR, re-review after fixes, or triage comments on your own PR. Posts inline comments only after you approve. |
 | **`handoff` / `lessons` skills** | Pause and resume across sessions and tools; turn every correction into a durable rule. |
-| **`code-reviewer` / `security-reviewer` agents** | Independent reviewers that never see the author's conversation. Code rounds alternate model families, starting with a different family from the author; security reviews the final diff on a different family from the author (and also early for security-sensitive work). Blocking findings need a concrete trigger and consequence. |
+| **`code-reviewer` / `security-reviewer` agents** | Independent reviewers that never see the author's conversation. Code rounds alternate model families, starting with a different family from the author; security reviews the final diff on a different family from the author (and also early for security-sensitive work). Blocking findings need a concrete trigger and consequence. Edge-case findings are labelled reachable or hypothetical; hypothetical hardening stays advisory. |
 | **`conventions-reviewer` agent** | Runs once after the code rounds (except on the small CSS-only path): checks the change against the repo's written conventions, its closest sibling implementations and its design system. Pre-existing issues are listed for you to choose. |
 | **Guard hook** (`preToolUse`) | Blocks commit/push/PR before you say "ship", pushes to `main`, plain force-pushes, badly named branches (via git or the app's `rename_branch`), file edits in a repo whose current branch is protected or breaks the naming rules, and `gh` writes made with the wrong account. |
 | **Plan gate** (same hook) | In every mode — including autopilot — file edits beyond a minor tweak (> 2 files, or contract files like `package.json`) are blocked until a plan is written and you've explicitly approved it (`dev-harness plan approve`). |
