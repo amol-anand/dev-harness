@@ -65,5 +65,8 @@
       "~/code/team-skills/skills/playwright-cli"
     ]
   },
+  "update": {
+    "auto": true
+  },
   "localDir": "~/.dev-harness/local"
 }

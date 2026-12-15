@@ -98,7 +98,7 @@ if [ "$UNINSTALL" = 1 ]; then
       done
     done
   fi
-  run rm -f "$MANIFEST"
+  run rm -f "$MANIFEST" "$DH_HOME/install-state.json"
   say "Done. Config and local overlay kept in $DH_HOME (delete manually if you want)."
   exit 0
 fi
@@ -185,6 +185,6 @@ if [ "$DO_CRED" = 1 ] && [ "$DRY" = 0 ] && [ -n "$("$NODE" -p "require('$DH_HOME
   "$NODE" "$HARNESS/bin/dev-harness" doctor --fix >/dev/null 2>&1 || true
 fi
 
-if [ "$DRY" = 0 ]; then sort -u "$MANIFEST.new" > "$MANIFEST"; rm "$MANIFEST.new"; fi
+if [ "$DRY" = 0 ]; then sort -u "$MANIFEST.new" > "$MANIFEST"; rm "$MANIFEST.new"; $HELP install-state "$DH_HOME/install-state.json" "$HARNESS" "$NODE" "$@"; fi
 say ""
 say "Done. Run \`dev-harness doctor\` to verify, then restart Copilot / Claude Code so hooks load."

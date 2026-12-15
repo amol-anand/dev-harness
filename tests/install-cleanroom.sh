@@ -73,9 +73,20 @@ grep -q "store from-keychain" "$HOME/fake-helper.log" || fail "non-harness crede
 ok "helper answers only https://github.com, delegates without a token, never stores its own token elsewhere"
 
 bash "$HARNESS/install.sh" </dev/null >/dev/null
+H="$HARNESS" node -e 'const s=require(process.env.HOME+"/.dev-harness/install-state.json"); if(!Array.isArray(s.args)||s.args.length||!("rev" in s)||s.harness!==process.env.H||s.node!==require("child_process").execSync("command -v node",{encoding:"utf8"}).trim()) process.exit(1)' || fail "install state not saved"
+ok "install state saved for dev-harness update"
+MT="$(node -p 'require("fs").statSync(process.env.HOME+"/.claude/settings.json").mtimeMs')"
+bash "$HARNESS/install.sh" </dev/null >/dev/null
 [ "$(ls "$HOME/.dev-harness/backups" | grep -cE '^[0-9]{8}-')" -le 2 ] || fail "re-install created extra backups"
 node -e 'const s=require(process.env.HOME+"/.claude/settings.json"); if(s.hooks.PreToolUse.length!==2) process.exit(1)' || fail "re-install duplicated hooks"
-ok "re-install is idempotent"
+[ "$(node -p 'require("fs").statSync(process.env.HOME+"/.claude/settings.json").mtimeMs')" = "$MT" ] || fail "re-install rewrote unchanged Claude settings"
+ok "re-install is idempotent and leaves unchanged settings alone"
+node -e 'const f=process.env.HOME+"/.claude/settings.json";require("fs").writeFileSync(f,JSON.stringify(require(f)))'
+MT="$(node -p 'require("fs").statSync(process.env.HOME+"/.claude/settings.json").mtimeMs')"
+DEV_HARNESS_BIN=.local/bin bash -c 'cd "$HOME" && bash "$0" </dev/null >/dev/null' "$HARNESS/install.sh"
+[ "$(node -p 'require("fs").statSync(process.env.HOME+"/.claude/settings.json").mtimeMs')" = "$MT" ] || fail "re-install rewrote reformatted but unchanged Claude settings"
+[ "$(node -p 'require(process.env.HOME+"/.dev-harness/install-state.json").env.DEV_HARNESS_BIN')" = "$(cd "$HOME" && pwd -P)/.local/bin" ] || fail "directory override not saved as an absolute path"
+ok "settings with other formatting left alone; directory overrides saved"
 
 # Extra skills from another local repo
 TEAM="$HOME/team-skills"
@@ -98,6 +109,7 @@ setextra writer
 bash "$HARNESS/install.sh" --no-claude </dev/null >/dev/null
 [ -L "$HOME/.copilot/skills/explainer" ] || [ -L "$HOME/.claude/skills/mine" ] && fail "unlisted extra skill not removed"
 grep -qxF "$HOME/.claude/skills/writer" "$HOME/.dev-harness/install-manifest.txt" || fail "--no-claude dropped Claude's extra skill from the manifest"
+[ "$(node -p 'require(process.env.HOME+"/.dev-harness/install-state.json").args.join(" ")')" = "--no-claude" ] || fail "install options not saved"
 bash "$HARNESS/install.sh" </dev/null >/dev/null
 [ -e "$HOME/.claude/skills/writer/SKILL.md" ] || fail "remaining extra skill lost on re-install"
 ok "extra skills linked from another repo; clashes and user-owned skills left alone; unlisted ones removed"
@@ -130,6 +142,7 @@ node -e 'const s=require(process.env.HOME+"/.claude/settings.json"); if(s.theme!
 [ "$(git config --global --get-all credential.https://github.com.helper)" = "!$FAKE" ] || fail "credential helpers not restored exactly"
 [ "$(git config --global credential.https://github.com.username)" = keepme ] || fail "credential section not restored"
 [ -e "$HOME/.dev-harness/credential-chain.json" ] && fail "credential chain not cleared"
+[ -e "$HOME/.dev-harness/install-state.json" ] && fail "install state not removed"
 [ -e "$HOME/.dev-harness/backups/credential-helpers.json" ] && fail "credential backup not cleared"
 [ "$(node -p 'require(process.env.HOME+"/.claude/settings.json").model')" = "sonnet" ] || fail "claude model not restored"
 [ "$(node -p 'require(process.env.HOME+"/.copilot/settings.json").model ?? "unset"')" = "unset" ] || fail "copilot model not removed"

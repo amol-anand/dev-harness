@@ -5,6 +5,7 @@ import {
 } from 'node:fs';
 import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { loadConfig, HARNESS_HOME, expandHome } from '../lib/config.mjs';
 import { localPaths } from '../lib/context.mjs';
 
@@ -12,6 +13,16 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER = 'DEV_HARNESS_HOOK=1';
 const isOurs = (cmd) => cmd.startsWith(MARKER) || cmd.includes(`"${join(ROOT, 'hooks')}/`);
 const [cmd, ...args] = process.argv.slice(2);
+
+// Writes only on a real change, comparing with `before` (the caller's compact JSON of what it read; null = no file)
+// rather than reading again, so a background re-install never writes back over an app's own edit to the file.
+function writeJson(path, value, before) {
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  const same = before === undefined ? existsSync(path) && readFileSync(path, 'utf8') === text : before === JSON.stringify(value);
+  if (same) return;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
 
 function renderAgents(outDir, runtime) {
   const cfg = loadConfig();
@@ -53,8 +64,7 @@ function copilotHooks(out, node) {
       sessionStart: [{ type: 'command', bash: cmdFor('session-start.mjs'), timeoutSec: 15 }],
     },
   };
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, `${JSON.stringify(json, null, 2)}\n`);
+  writeJson(out, json);
 }
 
 function stripOurs(list) {
@@ -65,6 +75,7 @@ function stripOurs(list) {
 
 function claudeHooks(settingsPath, mode, node) {
   const settings = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {};
+  const before = existsSync(settingsPath) ? JSON.stringify(settings) : null;
   settings.hooks ||= {};
   settings.hooks.PreToolUse = stripOurs(settings.hooks.PreToolUse);
   settings.hooks.SessionStart = stripOurs(settings.hooks.SessionStart);
@@ -75,8 +86,7 @@ function claudeHooks(settingsPath, mode, node) {
   }
   for (const k of ['PreToolUse', 'SessionStart']) if (!settings.hooks[k].length) delete settings.hooks[k];
   if (!Object.keys(settings.hooks).length) delete settings.hooks;
-  mkdirSync(dirname(settingsPath), { recursive: true });
-  writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+  writeJson(settingsPath, settings, before);
 }
 
 const MODEL_BACKUP = join(HARNESS_HOME, 'backups', 'models.json');
@@ -86,6 +96,7 @@ function readJson(p) { return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')
 /** Set the runtime's default model, remembering the user's original value once. */
 function setModel(settingsPath, model) {
   const settings = readJson(settingsPath);
+  const before = existsSync(settingsPath) ? JSON.stringify(settings) : null;
   const backup = readJson(MODEL_BACKUP);
   if (!(settingsPath in backup)) {
     backup[settingsPath] = 'model' in settings ? settings.model : null;
@@ -93,8 +104,7 @@ function setModel(settingsPath, model) {
     writeFileSync(MODEL_BACKUP, `${JSON.stringify(backup, null, 2)}\n`);
   }
   settings.model = model;
-  mkdirSync(dirname(settingsPath), { recursive: true });
-  writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+  writeJson(settingsPath, settings, before);
 }
 
 function restoreModel(settingsPath) {
@@ -125,5 +135,14 @@ switch (cmd) {
     break;
   }
   case 'claude-hooks': claudeHooks(args[0], args[1], args[2]); break;
+  case 'install-state': { // read by `dev-harness update`: which commit was installed, with which options
+    const rev = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout?.trim() || '';
+    const env = Object.fromEntries(['DEV_HARNESS_BIN', 'COPILOT_HOME', 'CLAUDE_CONFIG_DIR', 'DEV_HARNESS_CONFIG']
+      .filter((k) => process.env[k]).map((k) => [k, resolve(process.env[k])]));
+    writeJson(args[0], {
+      rev, harness: args[1], node: args[2], args: args.slice(3), env,
+    });
+    break;
+  }
   default: console.error(`unknown: ${cmd}`); process.exit(1);
 }
