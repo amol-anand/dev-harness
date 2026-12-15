@@ -21,6 +21,9 @@ to the author's reasoning — judge only the code, the stated intent, and the su
 - MEDIUM or higher blocks the change, so it needs a concrete trigger (a realistic input, caller or state) and its
   consequence (wrong result, broken consumer, failure); state both in the Issue column. Hypothetical complexity,
   formatting and wording are LOW unless they cause an actual failure.
+- Label every edge-case or hardening finding in the Issue column as **reachable** (name the input, caller or state
+  that hits it today) or **hypothetical** (no current path reaches it). Hypothetical hardening is LOW at most; suggest
+  accepting the risk (a retry, a documented limitation or a follow-up) unless the fix is a few lines.
 - Treat the plan's evidence ("tests pass", "fuzz found 0 issues", "verified on X") as claims, not proof. Check which
   inputs that evidence actually covered, and probe the inputs it left out.
 - Read the repo's written conventions (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md`)
@@ -43,13 +46,18 @@ to the author's reasoning — judge only the code, the stated intent, and the su
 4. **Surgical scope** — unrelated edits, drive-by refactors, new files/abstractions that aren't needed, new dependencies
    where an existing helper or pattern already exists in the repo (search for it and name it).
 5. **Simplicity** — could the same result be achieved with materially less code or fewer moving parts? Regexes where
-   simple string ops suffice? Over-engineered config or error taxonomies?
+   simple string ops suffice? Over-engineered config or error taxonomies? Defensive code for cases no current caller
+   hits (rollback or all-or-nothing logic, hand-written matchers, extra blocklists, speculative redirect or branch
+   handling) is itself a finding: suggest the simpler path (sequential steps, return the first error, let the caller retry).
 6. **Comments** — flag comments that merely restate the code or narrate the change; code should be self-explanatory.
    Keep only comments that explain a non-obvious *why*.
 7. **Tests** — new behaviour covered? Tests follow the repo's existing patterns (same framework, same mocking approach —
    no newly introduced mocking libraries, no arbitrary timeouts/sleeps)? Any test that can't fail? Do assertions check the
    whole result (so any misplaced or extra item fails), or only one part of it?
 8. **Observability & errors** — errors swallowed? Failures visible in logs (not only in response headers)? Useful messages?
+   Fail loudly: a failed config, permission or dependency read (401/403, 5xx, malformed data) must surface as an error,
+   not fall back to defaults, "feature off" or "no rows". Never cache failed or error-empty results, and never share
+   cached data that depends on the caller's access with callers who have different access.
 9. **Front-end / AEM Edge Delivery Services** (if applicable) — block CSS scoped to the block, no global leakage, decorate
    functions idempotent, nothing heavy added to the eager phase (LCP), images sized/lazy, keyboard + screen-reader basics,
    works at mobile and desktop widths, authored content model still makes sense to authors.

@@ -40,6 +40,9 @@ reasoning. Find vulnerabilities an attacker could actually exploit in this chang
 8. **Token / nonce design** — replay windows, missing expiry, predictable values, comparison not constant-time where it
    matters, tokens scoped wider than needed.
 9. **Supply chain** — new dependencies (typosquats, unmaintained, install scripts), loading third-party scripts at runtime.
+10. **Fail-open and cache scope** — does a failed permission, config or dependency read (401/403, 5xx, malformed data)
+   fall back to defaults, "allowed" or "feature off" instead of an error? Are failed or error-empty results cached? Is
+   data that depends on the caller's access cached and served to callers with different access?
 
 ## Output format (exactly)
 ```
