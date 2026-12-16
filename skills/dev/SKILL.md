@@ -50,8 +50,9 @@ The plan gate hook enforces it: edits beyond the minor-tweak limit are blocked u
 ## 3. Plan (plan-first only)
 - Investigate the code first (use subagents for broad exploration). Find existing helpers/patterns to reuse.
 - Plan contents: problem, approach, files per repo, **Impact & back-compat** (every changed surface → its consumers →
-  why they keep working), test strategy, evidence so far **with the input kinds it did not cover**, risks, open
-  questions. Prefer the simplest design that meets the DoD.
+  why they keep working), **Usage context** (who uses it, how often, concurrency, realistic input sizes; no trust or
+  access claims; the reviewers judge complexity and cost against it), test strategy, evidence so far **with the input
+  kinds it did not cover**, risks, open questions. Prefer the simplest design that meets the DoD.
 - **New contract in a shared repo** (a new public API, route or config schema in a repo the user doesn't own, e.g.
   shared services): make the plan's first step a short design note (proposal, naming, alternatives, open questions)
   for the maintainers to agree on. Approving the plan is not maintainer agreement: after approval, write the note and
@@ -111,8 +112,12 @@ and reuse its helpers, naming, error/return shapes and design-system assets inst
 Reviewers get fresh context and no shell: first run `dev-harness diff` (prints the path of a diff file covering
 committed + uncommitted + untracked changes vs the merge-base), then give each reviewer ONLY the repo path, that diff
 path, the approved plan text (paste the output of `dev-harness handoff show`), the repo profile text, the paths of the
-repo convention files that apply, the merge-base SHA, and what your evidence did and did not cover. Never paste your
-own reasoning or conversation. Every review is a new reviewer in a fresh context.
+repo convention files that apply, the merge-base SHA, the usage context (from the plan, or one line for an
+`execute`-mode change), and what your evidence did and did not cover. The usage context lists who uses the code, how
+often, concurrency and realistic input sizes only: never trust or access claims, which must not lower a finding. On the
+`dev-harness review` path, which only inlines the `--plan` file: a plan-first handoff already has its Usage context
+(add one if it is missing); otherwise write the intent and usage context to a temporary file and pass that as
+`--plan`. Never paste your own reasoning or conversation. Every review is a new reviewer in a fresh context.
 
 **Sequence (every change):**
 1. **Code rounds** (step 7) until the code reviewer has `review.cleanRoundsToStop` (default 2) clean rounds in a row
@@ -137,6 +142,7 @@ the conventions review and every final security review use the round-1 model (a 
   reviewer from an earlier round or check.
 - **Claude Code**: if the `copilot` CLI exists, run (in the background, in parallel when two run together)
   `dev-harness review --kind code|conventions|security --model <model> --plan "$(dev-harness handoff path)"`
+  (or `--plan <temporary intent file>` from §6 when there is no plan-first handoff)
   (add `--author-model <id>` when the code was not written by `dev.claudeModel`, so the prompt's cross-family claim is
   right; read-only, plan inlined). If the `copilot` CLI is missing, the native reviewer subagents can only run Claude,
   so reviews can't alternate or cross model families: stop before round 1, tell the user to install the Copilot CLI
@@ -145,7 +151,8 @@ the conventions review and every final security review use the round-1 model (a 
 
 Prompt for each reviewer: "Review the change in <diff path> for the repository at <repo path>. Approved plan: <plan text>.
 Repo profile: <profile text>. Repo conventions: <paths of the AGENTS.md / CLAUDE.md / copilot-instructions files that
-apply>. Base ref: <merge-base sha>. Evidence so far and what it did NOT cover: <one line each>.
+apply>. Base ref: <merge-base sha>. Usage context: <who uses it, how often, concurrency, realistic input
+sizes>. Evidence so far and what it did NOT cover: <one line each>.
 Follow your output format." Re-run `dev-harness diff` before every review.
 
 ## 7. Code rounds (max `review.maxRounds` rounds, default 10)
@@ -219,6 +226,7 @@ docs.da.live pages that need updating under **Docs** (or "none").
 **Conventions:** <model> · <verdict> · fixed: … · pre-existing left as is: … (small CSS-only path: "self-check")
 **Security:** early pass <model · verdict, or "n/a"> · final <model> · <verdict> · fixed: … · decided by you: …
 **Advisory LOWs:** listed, not fixed unless you ask, or "none"
+**Simplify:** clear wins across rounds, de-duplicated, stale ones dropped (~lines or cost saved each); not applied unless you ask, or "none"
 **Remaining issues:** any still open or disputed, by severity, or "none"
 **Back-compat:** consumers checked and why they keep working
 **Docs:** pages to update, or "none" (EDS / DA repos with docs-drift-check)
